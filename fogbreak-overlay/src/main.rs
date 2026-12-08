@@ -689,7 +689,7 @@ mod web_app {
                 return;
             }
             let rect = raw.screen_rect.unwrap_or_else(|| ctx.content_rect());
-            let dpr = raw.pixels_per_point.unwrap_or_else(|| ctx.pixels_per_point());
+            let dpr = ctx.pixels_per_point();
             host_bridge::update_viewport_input(
                 &self.handle_id,
                 rect.width().max(1.0),
