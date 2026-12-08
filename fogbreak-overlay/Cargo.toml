@@ -13,6 +13,10 @@ workspace = true
 name = "fogbreak-field"
 path = "src/main.rs"
 
+[dependencies]
+fogbreak-craft-mount = { path = "../../craft-mount" }
+fogbreak-craft-theme = { path = "../../craft-theme" }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 fieldcraft-engine = { workspace = true }
 fieldcraft-geometry = { workspace = true }

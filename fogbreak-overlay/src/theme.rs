@@ -1,4 +1,10 @@
+#![cfg(target_arch = "wasm32")]
+
 use eframe::egui;
+use fogbreak_craft_theme::{
+    CARMEL_STONE_HEX, CARMEL_STONE_RGB, EmbeddedChrome, FOGBREAK_TEAL_RGB, FONT_FAMILY_MONO, FONT_FAMILY_SANS,
+    MIN_FONT_SIZE_PX, MONTEREY_SHALE_HEX, MONTEREY_SHALE_RGB, clamp_font_size, palette,
+};
 use solidcraft_theme::{Custom, Tokens};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,11 +61,21 @@ pub fn sync_dom_theme(mode: ThemeMode) {
             && let Some(root) = doc.document_element()
         {
             let _ = root.set_attribute("data-theme", mode.as_str());
+            let _ = root.set_attribute(
+                "data-theme-hex",
+                if mode.is_dark() { MONTEREY_SHALE_HEX } else { CARMEL_STONE_HEX },
+            );
+            let _ = root.set_attribute("data-font-sans", FONT_FAMILY_SANS);
+            let _ = root.set_attribute("data-font-mono", FONT_FAMILY_MONO);
         }
         if let Ok(Some(storage)) = win.local_storage() {
             let _ = storage.set_item("fogbreak:theme", mode.as_str());
         }
     }
+}
+
+fn to_color32(rgb: [u8; 3]) -> egui::Color32 {
+    egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2])
 }
 
 pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode, app_dark: &mut bool) {
@@ -68,52 +84,25 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode, app_dark: &mut bool) {
     solidcraft_theme::set_dark(dark);
     fieldcraft_ui_egui::theme::apply(ctx, dark);
 
-    let bg = if dark {
-        egui::Color32::from_rgb(0x11, 0x18, 0x21)
-    } else {
-        egui::Color32::from_rgb(0xF7, 0xFA, 0xFC)
-    };
-    let panel = if dark {
-        egui::Color32::from_rgb(0x16, 0x1F, 0x2B)
-    } else {
-        egui::Color32::from_rgb(0xF7, 0xFA, 0xFC)
-    };
-    let panel_header = if dark {
-        egui::Color32::from_rgb(0x1D, 0x29, 0x38)
-    } else {
-        egui::Color32::from_rgb(0xED, 0xF3, 0xF7)
-    };
+    let p = palette(dark);
+    let bg = to_color32(if dark { MONTEREY_SHALE_RGB } else { CARMEL_STONE_RGB });
+    let panel = to_color32(p.surface);
+    let panel_header = panel;
     let row = if dark {
-        egui::Color32::from_rgb(0x1C, 0x27, 0x35)
+        egui::Color32::from_rgb(0x1E, 0x2A, 0x3A)
     } else {
-        egui::Color32::from_rgb(0xE6, 0xEF, 0xF5)
+        egui::Color32::from_rgb(0xDC, 0xE4, 0xEC)
     };
     let row_hover = if dark {
-        egui::Color32::from_rgb(0x24, 0x34, 0x47)
+        egui::Color32::from_rgb(0x27, 0x37, 0x4C)
     } else {
-        egui::Color32::from_rgb(0xDC, 0xE8, 0xF1)
+        egui::Color32::from_rgb(0xD0, 0xDB, 0xE6)
     };
-    let border = if dark {
-        egui::Color32::from_rgb(0x2F, 0x3F, 0x52)
-    } else {
-        egui::Color32::from_rgb(0xD1, 0xDB, 0xE4)
-    };
-    let ink = if dark {
-        egui::Color32::from_rgb(0xF7, 0xFA, 0xFC)
-    } else {
-        egui::Color32::from_rgb(0x11, 0x18, 0x21)
-    };
-    let dim = if dark {
-        egui::Color32::from_rgb(0x94, 0xA6, 0xB8)
-    } else {
-        egui::Color32::from_rgb(0x52, 0x64, 0x76)
-    };
-    let accent = egui::Color32::from_rgb(0x08, 0x7F, 0x9C);
-    let accent_ui = if dark {
-        egui::Color32::from_rgb(0x2B, 0xAD, 0xCD)
-    } else {
-        accent
-    };
+    let border = to_color32(p.border);
+    let ink = to_color32(p.text);
+    let dim = to_color32(p.muted_text);
+    let accent = to_color32(FOGBREAK_TEAL_RGB);
+    let accent_ui = to_color32(p.accent);
     let accent_soft = if dark {
         egui::Color32::from_rgb(0x12, 0x3A, 0x47)
     } else {
@@ -121,11 +110,7 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode, app_dark: &mut bool) {
     };
 
     let mut tokens = Tokens::get();
-    tokens.app_bar = if dark {
-        egui::Color32::from_rgb(0x0D, 0x13, 0x1B)
-    } else {
-        panel_header
-    };
+    tokens.app_bar = bg;
     tokens.toolbar = panel;
     tokens.panel = panel;
     tokens.panel_header = panel_header;
@@ -135,7 +120,7 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode, app_dark: &mut bool) {
     tokens.accent = accent_ui;
     tokens.accent_soft = accent_soft;
     tokens.viewport_top = bg;
-    tokens.viewport_bottom = panel_header;
+    tokens.viewport_bottom = bg;
     tokens.dialog_bg = panel;
     tokens.dialog_body = panel;
     tokens.dialog_footer = panel_header;
@@ -152,6 +137,23 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode, app_dark: &mut bool) {
     tokens.file_border = border;
     tokens.file_primary = accent;
     tokens.file_primary_ink = egui::Color32::WHITE;
+    tokens.error = to_color32(p.bad);
+    tokens.warning = to_color32(p.warn);
+    tokens.font_badge = clamp_font_size(tokens.font_badge);
+    tokens.font_micro = clamp_font_size(tokens.font_micro);
+    tokens.font_panel = clamp_font_size(tokens.font_panel);
+    tokens.font_small = clamp_font_size(tokens.font_small);
+    tokens.font_caption = clamp_font_size(tokens.font_caption);
+    tokens.font_body = clamp_font_size(tokens.font_body);
+    tokens.font_label = clamp_font_size(tokens.font_label);
+    tokens.font_button = clamp_font_size(tokens.font_button);
+    tokens.font_heading = clamp_font_size(tokens.font_heading);
+    tokens.font_subtitle = clamp_font_size(tokens.font_subtitle);
+    tokens.font_intro = clamp_font_size(tokens.font_intro);
+    tokens.font_page_heading = clamp_font_size(tokens.font_page_heading);
+    tokens.font_article_heading = clamp_font_size(tokens.font_article_heading);
+    tokens.font_title = clamp_font_size(tokens.font_title);
+
     solidcraft_theme::set_custom(Some(Custom { dark, tokens }));
     solidcraft_theme::apply(ctx);
 
@@ -172,5 +174,17 @@ pub fn apply_theme(ctx: &egui::Context, mode: ThemeMode, app_dark: &mut bool) {
         visuals.widgets.hovered.weak_bg_fill = row_hover;
         visuals.widgets.inactive.weak_bg_fill = row;
         style.visuals = visuals;
+
+        for font_id in style.text_styles.values_mut() {
+            font_id.size = clamp_font_size(font_id.size.max(MIN_FONT_SIZE_PX));
+        }
     });
+}
+
+pub fn chrome_config(embedded_chrome: bool) -> EmbeddedChrome {
+    if embedded_chrome {
+        EmbeddedChrome::embedded()
+    } else {
+        EmbeddedChrome::standalone()
+    }
 }
